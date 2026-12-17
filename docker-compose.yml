@@ -94,8 +94,8 @@ services:
   # ── Cloudflare Tunnel ───────────────────────────────────────────────────────
   # Remotely-managed (token) tunnel. Create the tunnel in the Zero Trust
   # dashboard and configure its public hostnames there (see DOCKER.md):
-  #   codely.simplemart.dev     -> http://web:80    (proxy + maintenance fallback)
-  #   codely-ws.simplemart.dev  -> http://yjs:3006  (WebSocket, direct)
+  #   codely.hmverge.work     -> http://web:80    (proxy + maintenance fallback)
+  #   codely-ws.hmverge.work  -> http://yjs:3006  (WebSocket, direct)
   # cloudflared shares this compose network, so it resolves web / yjs by name.
   # The token is read from the TUNNEL_TOKEN env var (kept out of the process args).
   cloudflared:

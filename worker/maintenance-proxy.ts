@@ -1,7 +1,7 @@
 /**
  * Codely edge maintenance proxy (Cloudflare Worker).
  *
- * Fronts the public app hostname (codely.simplemart.dev). It proxies every
+ * Fronts the public app hostname (codely.hmverge.work). It proxies every
  * request to the Docker origin — exposed by the Cloudflare Tunnel under a
  * dedicated hostname (ORIGIN_HOST) — and, whenever that origin is unreachable
  * or returns a gateway error, serves a self-contained maintenance page from
@@ -21,8 +21,12 @@
 import MAINTENANCE_HTML from '../maintenance/maintenance.html';
 
 interface Env {
-  /** Tunnel hostname for the real app, e.g. "origin.simplemart.dev". */
+  /** Tunnel hostname for the real app, e.g. "codely-origin.hmverge.work". */
   ORIGIN_HOST: string;
+  /** Former public hostname, permanently redirected to PUBLIC_HOST. */
+  LEGACY_HOST: string;
+  /** Current public hostname. */
+  PUBLIC_HOST: string;
 }
 
 // Origin states that mean "the app is down / unreachable" → serve maintenance.
@@ -46,6 +50,14 @@ function maintenancePage(): Response {
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const incomingHost = new URL(request.url).host;
+
+    // Old links keep working: same path and query on the new hostname.
+    if (incomingHost === env.LEGACY_HOST) {
+      const target = new URL(request.url);
+      target.protocol = 'https:';
+      target.host = env.PUBLIC_HOST;
+      return Response.redirect(target.toString(), 308);
+    }
 
     // Rewrite the request onto the origin hostname, preserving path, query,
     // method, headers, and body.

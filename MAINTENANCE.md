@@ -11,10 +11,10 @@ when it's back.
 
 ```
                               ┌─ origin healthy ─▶ return app response
-browser ─▶ codely.simplemart.dev ─▶ [Worker] ─┤
+browser ─▶ codely.hmverge.work ───▶ [Worker] ─┤
              (Workers custom domain)           └─ down / 5xx / 1033 ─▶ maintenance page (503)
                                                        │
-                              fetch ▶ origin.simplemart.dev ─▶ tunnel ─▶ web (nginx) ─▶ app:3005
+                              fetch ▶ codely-origin.hmverge.work ─▶ tunnel ─▶ web (nginx) ─▶ app:3005
 ```
 
 Files: [worker/maintenance-proxy.ts](worker/maintenance-proxy.ts) (proxy +
@@ -36,23 +36,23 @@ a single source of truth for the page.
 
 ### 1. Repoint DNS: give the tunnel a new origin hostname
 
-The Worker takes over `codely.simplemart.dev`; the tunnel moves to
-`origin.simplemart.dev`. **Order matters** — free the name before wrangler claims it.
+The Worker takes over `codely.hmverge.work`; the tunnel moves to
+`codely-origin.hmverge.work`. **Order matters** — free the name before wrangler claims it.
 
 In **Zero Trust → Networks → Tunnels → your tunnel → Public Hostnames**:
 
-1. **Delete** the `codely.simplemart.dev` public hostname (this removes its DNS
+1. **Delete** the `codely.hmverge.work` public hostname (this removes its DNS
    record so wrangler can create the custom domain).
-2. **Add** `origin.simplemart.dev` → `http://web:80`.
-3. Leave `codely-ws.simplemart.dev` → `http://yjs:3006` **unchanged** (Yjs stays
+2. **Add** `codely-origin.hmverge.work` → `http://web:80`.
+3. Leave `codely-ws.hmverge.work` → `http://yjs:3006` **unchanged** (Yjs stays
    direct; the Worker only fronts the app hostname).
 
-Nothing about the app changes: users still visit `codely.simplemart.dev`, so
+Nothing about the app changes: users still visit `codely.hmverge.work`, so
 `SERVER_ACTIONS_ALLOWED_ORIGINS`, the Supabase Site URL, and
 `NEXT_PUBLIC_*` all stay as-is — **no app rebuild needed**. (The Worker sends
-`X-Forwarded-Host: codely.simplemart.dev` so redirects and the server-action
+`X-Forwarded-Host: codely.hmverge.work` so redirects and the server-action
 Origin/Host check keep working even though the origin's own host is
-`origin.simplemart.dev`.)
+`codely-origin.hmverge.work`.)
 
 ### 2. Authenticate wrangler (once)
 
@@ -66,9 +66,9 @@ wrangler login          # or set CLOUDFLARE_API_TOKEN
 npm run worker:deploy    # = wrangler deploy
 ```
 
-Wrangler builds the Worker, provisions `codely.simplemart.dev` as a Workers
-Custom Domain (DNS + cert), and binds `ORIGIN_HOST=origin.simplemart.dev`. Only
-that one var is uploaded — no secrets.
+Wrangler builds the Worker, provisions `codely.hmverge.work` as a Workers
+Custom Domain (DNS + cert), and binds `ORIGIN_HOST=codely-origin.hmverge.work`. Only
+the plain vars in `wrangler.jsonc` are uploaded — no secrets.
 
 ## Everyday use
 
@@ -98,8 +98,26 @@ curl -i http://127.0.0.1:8787/
 - **Cost:** Workers free tier = 100k requests/day. All app traffic flows through
   the Worker; both it and the tunnel run on Cloudflare's edge, so added latency
   is negligible.
-- **`origin.simplemart.dev` is public** (the app's own Supabase auth still gates
+- **`codely-origin.hmverge.work` is public** (the app's own Supabase auth still gates
   it, same as before). To hide the raw origin, put Cloudflare Access on it with a
   service token and forward that token from the Worker — optional, not required.
 - The Worker only proxies HTTP for the app hostname. WebSockets (Yjs) use the
   separate `codely-ws` hostname and never touch the Worker.
+
+## Moving from codely.simplemart.dev
+
+The Worker serves `codely.hmverge.work` and 308-redirects `codely.simplemart.dev`
+(`LEGACY_HOST`) to it. Cut over in this order:
+
+1. In the tunnel, add `codely-origin.hmverge.work` → `http://web:80` and
+   `codely-ws.hmverge.work` → `http://yjs:3006`. Keep the old hostnames for now.
+2. Add the new Clerk callback URL to the Google OAuth client. In Clerk, change the
+   production domain to `codely.hmverge.work` as a **Secondary application**, add
+   its DNS records (DNS only), and wait for verification.
+3. Update the Clerk domain in Supabase's third-party auth settings, and the Clerk
+   webhook URL (webhooks do not follow the redirect).
+4. In `.env.docker`, set the new `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`,
+   `NEXT_PUBLIC_YJS_WEBSOCKET_URL=wss://codely-ws.hmverge.work` and
+   `SERVER_ACTIONS_ALLOWED_ORIGINS=codely.hmverge.work`, then rebuild with `--build`.
+5. `npm run worker:deploy`, then test sign-in and a live session.
+6. Remove `origin.simplemart.dev` and `codely-ws.simplemart.dev` from the tunnel.
