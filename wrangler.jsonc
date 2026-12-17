@@ -16,10 +16,7 @@
   // The tunnel hostname the Worker proxies to. Point this at the app's origin
   // Public Hostname (see MAINTENANCE.md), NOT the public app hostname.
   "vars": {
-    "ORIGIN_HOST": "codely-origin.hmverge.work",
-    // Former public hostname: the Worker 308-redirects it to PUBLIC_HOST.
-    "LEGACY_HOST": "codely.simplemart.dev",
-    "PUBLIC_HOST": "codely.hmverge.work"
+    "ORIGIN_HOST": "codely-origin.hmverge.work"
   },
   // Bind the Worker to the public app hostname as a Workers Custom Domain.
   // Wrangler provisions the DNS + cert. The existing tunnel CNAME for this
@@ -27,10 +24,6 @@
   "routes": [
     {
       "pattern": "codely.hmverge.work",
-      "custom_domain": true
-    },
-    {
-      "pattern": "codely.simplemart.dev",
       "custom_domain": true
     }
   ],

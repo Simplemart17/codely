@@ -68,7 +68,7 @@ npm run worker:deploy    # = wrangler deploy
 
 Wrangler builds the Worker, provisions `codely.hmverge.work` as a Workers
 Custom Domain (DNS + cert), and binds `ORIGIN_HOST=codely-origin.hmverge.work`. Only
-the plain vars in `wrangler.jsonc` are uploaded — no secrets.
+that one var is uploaded — no secrets.
 
 ## Everyday use
 
@@ -103,21 +103,3 @@ curl -i http://127.0.0.1:8787/
   service token and forward that token from the Worker — optional, not required.
 - The Worker only proxies HTTP for the app hostname. WebSockets (Yjs) use the
   separate `codely-ws` hostname and never touch the Worker.
-
-## Moving from codely.simplemart.dev
-
-The Worker serves `codely.hmverge.work` and 308-redirects `codely.simplemart.dev`
-(`LEGACY_HOST`) to it. Cut over in this order:
-
-1. In the tunnel, add `codely-origin.hmverge.work` → `http://web:80` and
-   `codely-ws.hmverge.work` → `http://yjs:3006`. Keep the old hostnames for now.
-2. Add the new Clerk callback URL to the Google OAuth client. In Clerk, change the
-   production domain to `codely.hmverge.work` as a **Secondary application**, add
-   its DNS records (DNS only), and wait for verification.
-3. Update the Clerk domain in Supabase's third-party auth settings, and the Clerk
-   webhook URL (webhooks do not follow the redirect).
-4. In `.env.docker`, set the new `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`,
-   `NEXT_PUBLIC_YJS_WEBSOCKET_URL=wss://codely-ws.hmverge.work` and
-   `SERVER_ACTIONS_ALLOWED_ORIGINS=codely.hmverge.work`, then rebuild with `--build`.
-5. `npm run worker:deploy`, then test sign-in and a live session.
-6. Remove `origin.simplemart.dev` and `codely-ws.simplemart.dev` from the tunnel.

@@ -23,10 +23,6 @@ import MAINTENANCE_HTML from '../maintenance/maintenance.html';
 interface Env {
   /** Tunnel hostname for the real app, e.g. "codely-origin.hmverge.work". */
   ORIGIN_HOST: string;
-  /** Former public hostname, permanently redirected to PUBLIC_HOST. */
-  LEGACY_HOST: string;
-  /** Current public hostname. */
-  PUBLIC_HOST: string;
 }
 
 // Origin states that mean "the app is down / unreachable" → serve maintenance.
@@ -35,6 +31,17 @@ interface Env {
 //   521–526     – Cloudflare origin-connectivity errors
 //   530         – Argo Tunnel error (1033): tunnel up but no connector
 const DOWN_STATUS = new Set([502, 503, 504, 521, 522, 523, 524, 525, 526, 530]);
+
+// When ORIGIN_HOST has no DNS record, Cloudflare answers the subrequest with an
+// HTML 409 (error 1001) instead of a 5xx. Only HTML counts, so a JSON conflict
+// response from the app still passes through.
+function isOriginDown(response: Response): boolean {
+  if (DOWN_STATUS.has(response.status)) return true;
+  return (
+    response.status === 409 &&
+    (response.headers.get('content-type') ?? '').includes('text/html')
+  );
+}
 
 function maintenancePage(): Response {
   return new Response(MAINTENANCE_HTML, {
@@ -50,14 +57,6 @@ function maintenancePage(): Response {
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const incomingHost = new URL(request.url).host;
-
-    // Old links keep working: same path and query on the new hostname.
-    if (incomingHost === env.LEGACY_HOST) {
-      const target = new URL(request.url);
-      target.protocol = 'https:';
-      target.host = env.PUBLIC_HOST;
-      return Response.redirect(target.toString(), 308);
-    }
 
     // Rewrite the request onto the origin hostname, preserving path, query,
     // method, headers, and body.
@@ -76,7 +75,7 @@ export default {
     try {
       // redirect: 'manual' so the app's own 3xx (e.g. auth) reach the browser.
       const response = await fetch(originRequest, { redirect: 'manual' });
-      if (DOWN_STATUS.has(response.status)) {
+      if (isOriginDown(response)) {
         return maintenancePage();
       }
       return response;
