@@ -14,7 +14,7 @@ do $$
 declare
   -- Replace with the Clerk user id of your instructor account.
   v_user_id text := 'user_REPLACE_WITH_CLERK_ID';
-  v_email   text := 'codely@simplemart.dev';
+  v_email   text := 'codely@hmverge.work';
   v_name    text := 'Simplemart';
 begin
   if v_user_id = 'user_REPLACE_WITH_CLERK_ID' then
