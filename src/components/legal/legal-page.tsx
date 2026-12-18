@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
  * checks that the privacy policy exposes a working contact, so this must be a
  * real, monitored inbox on the production domain before submitting for review.
  */
-export const LEGAL_CONTACT_EMAIL = 'support@simplemart.dev';
+export const LEGAL_CONTACT_EMAIL = 'support@hmverge.work';
 
 interface LegalPageProps {
   title: string;

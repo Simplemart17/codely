@@ -5,9 +5,9 @@ and exposes them to the internet through a **dedicated Cloudflare Tunnel** — n
 inbound ports are opened on your machine/router.
 
 ```
-  browser ─HTTPS─▶ codely.simplemart.dev    ─┐                    ┌─▶ web:80 (nginx) ─▶ app:3005 (Next.js)
+  browser ─HTTPS─▶ codely.hmverge.work      ─┐                    ┌─▶ web:80 (nginx) ─▶ app:3005 (Next.js)
                                               ├─ CF edge ─▶ cloudflared ┤        └─(app down)─▶ maintenance.html (503)
-  browser ─WSS──▶ codely-ws.simplemart.dev  ─┘                    └─▶ yjs:3006 (Yjs WS)
+  browser ─WSS──▶ codely-ws.hmverge.work    ─┘                    └─▶ yjs:3006 (Yjs WS)
 
   app + browser ──▶ Supabase (hosted, external)
 ```
@@ -20,7 +20,7 @@ is **baked into the client bundle at build time**, so it must be a stable public
 ## Prerequisites
 
 - Docker + Docker Compose (you have both)
-- A Cloudflare account with `simplemart.dev` on it, and Zero Trust enabled
+- A Cloudflare account with `hmverge.work` on it, and Zero Trust enabled
 - Supabase project (hosted) with the app's schema/migrations applied
 
 (No local `cloudflared` install is needed — it runs as a container using a token.)
@@ -39,8 +39,8 @@ In **Cloudflare Zero Trust → Networks → Tunnels**:
 
    | Subdomain | Domain | Service |
    |---|---|---|
-   | `codely` | `simplemart.dev` | `http://web:80` |
-   | `codely-ws` | `simplemart.dev` | `http://yjs:3006` |
+   | `codely` | `hmverge.work` | `http://web:80` |
+   | `codely-ws` | `hmverge.work` | `http://yjs:3006` |
 
    The service hosts are the Docker Compose service names — `cloudflared` shares
    the compose network and resolves them. DNS records are created automatically.
@@ -58,9 +58,9 @@ cp .env.docker.example .env.docker
 Fill it in:
 
 - `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` — from your Supabase project (copy from your existing `.env`)
-- `NEXT_PUBLIC_YJS_WEBSOCKET_URL=wss://codely-ws.simplemart.dev`
+- `NEXT_PUBLIC_YJS_WEBSOCKET_URL=wss://codely-ws.hmverge.work`
 - `ANTHROPIC_API_KEY` — for AI lesson notes (copy from `.env`)
-- `SERVER_ACTIONS_ALLOWED_ORIGINS=codely.simplemart.dev` — trusted origin(s) for server actions behind the tunnel
+- `SERVER_ACTIONS_ALLOWED_ORIGINS=codely.hmverge.work` — trusted origin(s) for server actions behind the tunnel
 - `TUNNEL_TOKEN` — the token from step 1
 
 If you use different subdomains, update the **Public Hostnames** in the dashboard
@@ -70,8 +70,8 @@ and `NEXT_PUBLIC_YJS_WEBSOCKET_URL` to match.
 
 In the Supabase dashboard → Authentication → URL Configuration:
 
-- **Site URL**: `https://codely.simplemart.dev`
-- **Redirect URLs**: add `https://codely.simplemart.dev/auth/callback`
+- **Site URL**: `https://codely.hmverge.work`
+- **Redirect URLs**: add `https://codely.hmverge.work/auth/callback`
 
 ## Run it
 
@@ -79,7 +79,7 @@ In the Supabase dashboard → Authentication → URL Configuration:
 docker compose --env-file .env.docker up -d --build
 ```
 
-- App: https://codely.simplemart.dev
+- App: https://codely.hmverge.work
 - Yjs health: reachable in-network; check container logs for `[yjs] ... listening`
 
 Useful commands:

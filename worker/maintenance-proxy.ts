@@ -1,7 +1,7 @@
 /**
  * Codely edge maintenance proxy (Cloudflare Worker).
  *
- * Fronts the public app hostname (codely.simplemart.dev). It proxies every
+ * Fronts the public app hostname (codely.hmverge.work). It proxies every
  * request to the Docker origin — exposed by the Cloudflare Tunnel under a
  * dedicated hostname (ORIGIN_HOST) — and, whenever that origin is unreachable
  * or returns a gateway error, serves a self-contained maintenance page from
@@ -21,7 +21,7 @@
 import MAINTENANCE_HTML from '../maintenance/maintenance.html';
 
 interface Env {
-  /** Tunnel hostname for the real app, e.g. "origin.simplemart.dev". */
+  /** Tunnel hostname for the real app, e.g. "codely-origin.hmverge.work". */
   ORIGIN_HOST: string;
 }
 
@@ -31,6 +31,17 @@ interface Env {
 //   521–526     – Cloudflare origin-connectivity errors
 //   530         – Argo Tunnel error (1033): tunnel up but no connector
 const DOWN_STATUS = new Set([502, 503, 504, 521, 522, 523, 524, 525, 526, 530]);
+
+// When ORIGIN_HOST has no DNS record, Cloudflare answers the subrequest with an
+// HTML 409 (error 1001) instead of a 5xx. Only HTML counts, so a JSON conflict
+// response from the app still passes through.
+function isOriginDown(response: Response): boolean {
+  if (DOWN_STATUS.has(response.status)) return true;
+  return (
+    response.status === 409 &&
+    (response.headers.get('content-type') ?? '').includes('text/html')
+  );
+}
 
 function maintenancePage(): Response {
   return new Response(MAINTENANCE_HTML, {
@@ -64,7 +75,7 @@ export default {
     try {
       // redirect: 'manual' so the app's own 3xx (e.g. auth) reach the browser.
       const response = await fetch(originRequest, { redirect: 'manual' });
-      if (DOWN_STATUS.has(response.status)) {
+      if (isOriginDown(response)) {
         return maintenancePage();
       }
       return response;
